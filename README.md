@@ -26,13 +26,15 @@ mapped higher (48-bit kernels) still widen the mask. Other OSes keep 47 bits.
 
 - GNU make, a POSIX shell (Git Bash works on Windows), Rust with the targets you build
 - [`dump_syms`](https://github.com/mozilla/dump_syms): `cargo install dump_syms`
-- Android: NDK, [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), `adb` with a device connected
+- Android: NDK, [`cargo-ndk`](https://github.com/bbqsrc/cargo-ndk), `adb` with a device connected, and
+  `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android`.
+  Builds target API 23 (`ANDROID_API=`), the first level whose bionic has `process_vm_readv`.
 - rust-minidump with the fix checked out at `../rust-minidump` (override with `RUST_MINIDUMP=`)
 
 ## Usage
 
 ```sh
-make android-arm64-v8a      # or: make android (all ABIs)
+make android                # arm64-v8a by default; ANDROID_ABIS="arm64-v8a x86_64" on an emulator
 make linux | macos | windows   # host targets; narrow with e.g. WINDOWS_TARGETS=x86_64-pc-windows-msvc
 make check
 ```
@@ -59,15 +61,27 @@ Without signed return addresses both must PASS; that is the regression check.
 | `aarch64-unknown-linux-gnu`, 39-bit VA kernel, PAC CPU | yes | ~2^39 | **FAIL** | PASS |
 | other Linux targets, macOS (arm64 apps are not arm64e), Windows | no | | PASS | PASS |
 
-## Status
+## Observed results
 
-- Built and ran on Windows x86_64 (`x86_64` and `i686` MSVC targets): dumps are
-  written and both checkers walk them. Symbolication was not run because
-  `dump_syms` was not installed.
-- Not yet run: Android, Linux, macOS, Windows arm64, and the Makefile itself
-  (the recipes were run by hand).
-- Android: `minidumper-child` calls `set_ptracer` only on `target_os = "linux"`,
-  so the reporter's `ptrace` of the app depends on the device's SELinux policy
-  for `adb shell` processes. If no dump appears, check `out/<case>/run.log` and logcat.
+| Case | Device / host | PAC | Stock 0.27.0 | Patched |
+|---|---|---|---|---|
+| `android-arm64-v8a` | Galaxy S23 (SM-S911B) | 1 | **FAIL** | PASS |
+| `x86_64-pc-windows-msvc` | Windows 11 x64 | 0 | PASS | PASS |
+| `i686-pc-windows-msvc` | Windows 11 x64 | 0 | PASS | PASS |
+
+On the S23, stock leaves PAC bits in every saved return address
+(`0x0000205c87c8b944` instead of `0x0000005c87c8b944`). Frames
+`crash_level_2` → `crasher::main` resolve to no module and the walk ends in
+garbage. Patched recovers the full chain down to `_start_main`.
+
+Not run yet: Linux, macOS, Windows arm64, Android x86_64 (emulator).
+
+## Known issues
+
+- 32-bit Android (`armeabi-v7a`, `x86`) produces no dump because of a
+  `crash-handler` bug: it hardcodes `RTLD_NEXT` as `-1`, which is `RTLD_DEFAULT`
+  on 32-bit bionic (`RTLD_NEXT` is `0xfffffffe` there). Using `libc::RTLD_NEXT`
+  fixes it; that was verified on the S23 with a locally patched copy. 32-bit ARM
+  has no PAC, so these are control cases only.
 - The fix is also covered by `test_frame_pointer_ptr_auth_strip_android` in
   `minidump-unwind/src/arm64_unittest.rs`, which needs no device.

@@ -14,8 +14,13 @@ CARGO         ?= cargo
 DUMP_SYMS     ?= dump_syms
 ADB           ?= adb
 ANDROID_DIR   ?= /data/local/tmp/pac-e2e
+# minidump-writer needs process_vm_readv, which bionic has from API 23 (cargo-ndk defaults to 21).
+ANDROID_API   ?= 23
 
-ANDROID_ABIS    ?= arm64-v8a armeabi-v7a x86_64 x86
+# Also buildable: x86_64 (emulator only), armeabi-v7a and x86. The 32-bit ABIs produce no dump yet:
+# crash-handler (<= 0.8.1) passes -1 as RTLD_NEXT, which is RTLD_DEFAULT on 32-bit bionic, so the
+# crash reporter finds its own pthread_create interposer and panics.
+ANDROID_ABIS    ?= arm64-v8a
 LINUX_TARGETS   ?= x86_64-unknown-linux-gnu i686-unknown-linux-gnu aarch64-unknown-linux-gnu armv7-unknown-linux-gnueabihf
 MACOS_TARGETS   ?= aarch64-apple-darwin x86_64-apple-darwin
 WINDOWS_TARGETS ?= x86_64-pc-windows-msvc i686-pc-windows-msvc aarch64-pc-windows-msvc
@@ -44,7 +49,7 @@ macos:   $(MACOS_TARGETS)
 windows: $(WINDOWS_TARGETS)
 
 $(ANDROID_CASES): android-%:
-	cd crasher && $(CARGO) ndk -t $* build --release
+	cd crasher && $(CARGO) ndk -t $* -P $(ANDROID_API) build --release
 	mkdir -p $(OUT)/$@ $(OUT)/symbols
 	$(ADB) shell mkdir -p $(ANDROID_DIR)
 	$(ADB) push crasher/target/$(triple.$*)/release/crasher $(ANDROID_DIR)/crasher
