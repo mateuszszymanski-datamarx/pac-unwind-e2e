@@ -32,8 +32,10 @@ triple.armeabi-v7a := armv7-linux-androideabi
 triple.x86_64      := x86_64-linux-android
 triple.x86         := i686-linux-android
 
-# dump_syms input: the PDB on Windows, the dSYM on macOS, the unstripped binary elsewhere.
-debug_file = crasher/target/$1/release/$(if $(findstring windows,$1),crasher.pdb,$(if $(findstring apple,$1),crasher.dSYM,crasher))
+# dump_syms input: the PDB on Windows, the unstripped binary on Linux/Android. On macOS the dSYM
+# has names and lines but CFI lives only in the binary (__unwind_info/__eh_frame), so pass both:
+# dump_syms merges files with the same debug id. Its "[ERROR] CFI" line for the dSYM is expected.
+debug_file = $(addprefix crasher/target/$1/release/,$(if $(findstring windows,$1),crasher.pdb,$(if $(findstring apple,$1),crasher.dSYM crasher,crasher)))
 
 # The checker built against a local rust-minidump checkout instead of crates.io 0.27.0.
 patch_flags = $(foreach c,minidump minidump-common minidump-processor minidump-unwind breakpad-symbols,--config 'patch.crates-io.$c.path="$(RUST_MINIDUMP)/$c"')
