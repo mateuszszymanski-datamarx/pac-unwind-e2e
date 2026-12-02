@@ -83,5 +83,11 @@ Not run yet: Linux, macOS, Windows arm64, Android x86_64 (emulator).
   on 32-bit bionic (`RTLD_NEXT` is `0xfffffffe` there). Using `libc::RTLD_NEXT`
   fixes it; that was verified on the S23 with a locally patched copy. 32-bit ARM
   has no PAC, so these are control cases only.
+- macOS: `minidump-writer` 0.12 records the main executable without a path (seen on
+  macOS 26.7.3: it reads dyld's `imageFilePath` and silently drops the read error),
+  so the dump names its debug file `<Unknown>` and symbols are not found under
+  `crasher/`. The Makefile also stores the macOS symbols as
+  `out/symbols/<Unknown>/<debug id>/<Unknown>.sym`. Address and unwinding were
+  unaffected: the module sits at the right base with the right size.
 - The fix is also covered by `test_frame_pointer_ptr_auth_strip_android` in
   `minidump-unwind/src/arm64_unittest.rs`, which needs no device.

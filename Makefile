@@ -37,6 +37,10 @@ triple.x86         := i686-linux-android
 # dump_syms merges files with the same debug id. Its "[ERROR] CFI" line for the dSYM is expected.
 debug_file = $(addprefix crasher/target/$1/release/,$(if $(findstring windows,$1),crasher.pdb,$(if $(findstring apple,$1),crasher.dSYM crasher,crasher)))
 
+# shortcut: minidump-writer 0.12 records the macOS main executable without a path (seen on macOS 26.7.3),
+# so the dump names its debug file "<Unknown>". Store the symbols under that name too; drop once fixed upstream.
+unknown_alias = id=$$($(DUMP_SYMS) $(call debug_file,$1) 2>/dev/null | head -1 | cut -d' ' -f4) && mkdir -p "$(OUT)/symbols/<Unknown>/$$id" && cp "$(OUT)/symbols/crasher/$$id/crasher.sym" "$(OUT)/symbols/<Unknown>/$$id/<Unknown>.sym"
+
 # The checker built against a local rust-minidump checkout instead of crates.io 0.27.0.
 patch_flags = $(foreach c,minidump minidump-common minidump-processor minidump-unwind breakpad-symbols,--config 'patch.crates-io.$c.path="$(RUST_MINIDUMP)/$c"')
 
@@ -65,6 +69,7 @@ $(HOST_TARGETS):
 	rm -f $(OUT)/$@/crash.dmp
 	CRASHER_DUMP=$(OUT)/$@/crash.dmp crasher/target/$@/release/crasher > $(OUT)/$@/run.log || true
 	$(DUMP_SYMS) -s $(OUT)/symbols $(call debug_file,$@)
+	$(if $(findstring apple,$@),$(call unknown_alias,$@))
 
 checker:
 	$(CARGO) build --release --manifest-path checker/Cargo.toml --target-dir checker/target/stock
