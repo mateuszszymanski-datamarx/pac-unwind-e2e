@@ -1,0 +1,13 @@
+[package]
+name = "checker"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Pinned to the release Symbolicator ships. The Makefile builds a second copy with
+# these crates patched to a local rust-minidump checkout.
+[dependencies]
+minidump = "=0.27.0"
+minidump-processor = "=0.27.0"
+minidump-unwind = "=0.27.0"
+tokio = { version = "1", features = ["rt", "macros"] }

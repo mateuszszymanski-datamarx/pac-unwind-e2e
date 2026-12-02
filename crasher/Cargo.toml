@@ -1,0 +1,15 @@
+[package]
+name = "crasher"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+minidumper-child = "0.7"
+
+[build-dependencies]
+cc = "1"
+
+[profile.release]
+# dump_syms needs debug info for function names and CFI.
+debug = true
