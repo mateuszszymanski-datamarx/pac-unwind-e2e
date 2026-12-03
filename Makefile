@@ -39,7 +39,8 @@ debug_file = $(addprefix crasher/target/$1/release/,$(if $(findstring windows,$1
 
 # shortcut: minidump-writer 0.12 records the macOS main executable without a path (seen on macOS 26.7.3),
 # so the dump names its debug file "<Unknown>". Store the symbols under that name too; drop once fixed upstream.
-unknown_alias = id=$$($(DUMP_SYMS) $(call debug_file,$1) 2>/dev/null | head -1 | cut -d' ' -f4) && mkdir -p "$(OUT)/symbols/<Unknown>/$$id" && cp "$(OUT)/symbols/crasher/$$id/crasher.sym" "$(OUT)/symbols/<Unknown>/$$id/<Unknown>.sym"
+# Written to a file, not piped: dump_syms 2.3.9 with two inputs hangs if stdout closes early (| head).
+unknown_alias = $(DUMP_SYMS) -o $(OUT)/$1/crasher.sym $(call debug_file,$1) 2>/dev/null && id=$$(head -1 $(OUT)/$1/crasher.sym | cut -d' ' -f4) && mkdir -p "$(OUT)/symbols/<Unknown>/$$id" && cp $(OUT)/$1/crasher.sym "$(OUT)/symbols/<Unknown>/$$id/<Unknown>.sym"
 
 # The checker built against a local rust-minidump checkout instead of crates.io 0.27.0.
 patch_flags = $(foreach c,minidump minidump-common minidump-processor minidump-unwind breakpad-symbols,--config 'patch.crates-io.$c.path="$(RUST_MINIDUMP)/$c"')
